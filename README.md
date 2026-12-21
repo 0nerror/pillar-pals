@@ -1,6 +1,6 @@
 # Pillar Pals
 
-Free 3D match-3 puzzle game in your browser. Swap and slide glossy cubes to free baby zoo animals before the zookeeper nets them. No download needed.
+Free 3D match-3 puzzle game in your browser. Swap glossy cubes to free baby zoo animals from the keeper's net across six worlds. No download needed.
 
 **[▶ Play Pillar Pals free in your browser](https://0nerror.github.io/pillar-pals/)**
 
