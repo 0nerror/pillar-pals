@@ -2259,7 +2259,8 @@ addEventListener('resize',resize);resize();
 // ---------- loop ----------
 let last=performance.now(), T=0;
 function frame(now){
-  const dt=Math.max(0,Math.min(.05,(now-last)/1000)); // the first frame's clock can read earlier than the start timelast=now;
+  // the first frame's clock can read earlier than the start time, so never let dt go below 0
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   if(!paused){T+=dt;TIME.value=T;update(dt);}
   composer.render();requestAnimationFrame(frame);
 }
