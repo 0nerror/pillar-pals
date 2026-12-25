@@ -281,6 +281,14 @@ function buildEnv(t){
   envU.top.value.set(t.env[0]);envU.hor.value.set(t.env[1]);envU.gnd.value.set(t.env[2]);envU.glow.value.set(t.env[3]);
   const pm=new THREE.PMREMGenerator(renderer),rt=pm.fromScene(envS,.02);pm.dispose();scene.environment=rt.texture;if(envT)envT.dispose();envT=rt;
 }
+// the cubes always reflect a night sky (as in Moonlit Oasis), whatever the world: it keeps their colour deep and their highlights crisp
+let cubeEnv=null;
+function buildCubeEnv(night){
+  const keep=[envU.top.value.clone(),envU.hor.value.clone(),envU.gnd.value.clone(),envU.glow.value.clone()];
+  envU.top.value.set(night.env[0]);envU.hor.value.set(night.env[1]);envU.gnd.value.set(night.env[2]);envU.glow.value.set(night.env[3]);
+  const pm=new THREE.PMREMGenerator(renderer);cubeEnv=pm.fromScene(envS,.02).texture;pm.dispose();
+  [envU.top,envU.hor,envU.gnd,envU.glow].forEach((u,i)=>u.value.copy(keep[i]));
+}
 
 // ---------- materials ----------
 // one family for everything: soft vinyl, like a set of collectable toy figures (animals, keeper, props),
@@ -333,9 +341,14 @@ const glowSprite=(hex,k,size,op=1)=>{const s=new THREE.Sprite(new THREE.SpriteMa
 // ---------- cubes: glossy rounded plastic blocks, each with a faint glow of its own colour; a flash lights them up white ----------
 const TIME={value:0};
 const WHITE=new THREE.Color('#ffffff');
+let cubeK=1; // the world's cube colour: below 1 in bright worlds, so strong light doesn't wash the colours toward white
 function cubeMaterial(hex){
   const c=new THREE.Color(hex);c.multiplyScalar(c.getHSL({}).s<.4&&c.r>.6?.72:.62);const m=glossy({color:c,roughness:.24,clearcoatRoughness:.06,emissive:c.clone().multiplyScalar(.08),envMapIntensity:.62});
-  m.userData.e0=m.emissive.clone();return m;
+  m.userData.c0=c.clone();m.userData.cube=1;tintCube(m);return m;
+}
+function tintCube(m){
+  m.color.copy(m.userData.c0).multiplyScalar(cubeK);m.emissive.copy(m.userData.c0).multiplyScalar(.08*cubeK);m.userData.e0=m.emissive.clone();
+  if(m.envMap!==cubeEnv){m.envMap=cubeEnv;m.needsUpdate=true;}
 }
 function cubeOutline(){return OUT;}
 
@@ -515,27 +528,27 @@ function moveMotes(dt){
 // ---------- worlds: every 10-level chapter has its own time, place and light ----------
 // back: mountain, snowcap, lit snowcap, far hill, haze, plain, herd, haze 2, near hill, cloud, cloud underside
 const WORLDS=[
- {n:'Sunset Savanna',sky:['#121036','#3a2a7c','#a8509a','#ffa27a'],glow:'#bf8245',sun:['#fff0a8','#ff7448'],halo:'#ff9a5a',star:1,mote:'fly',mc:'#ffd27a',
+ {n:'Sunset Savanna',ck:.74,sky:['#121036','#3a2a7c','#a8509a','#ffa27a'],glow:'#bf8245',sun:['#fff0a8','#ff7448'],halo:'#ff9a5a',star:1,mote:'fly',mc:'#ffd27a',
   back:['#4c3a8c','#b7a6ea','#f2b9c9','#3c2c78','#ff9a90','#2f2268','#2a1f5e','#d07ab0','#221a52','#5a3580','#ff8f8a'],
   gr:['#b0704f','#3a2a5e'],soil:'#ffffff',leaf:'#5f9466',leaf2:'#4a7a5a',dry:'#d6ad5e',dry2:'#b98d4a',
   env:['#958fcd','#ffcebc','#957269','#ffb58a'],sl:['#ffe4c8',3.0],rl:['#ff9c80',1.6],fl:['#a7b4ff',.55],hl:['#d9cfff',.35],card:['#ff8a6a','#6a3a9a']},
- {n:'Moonlit Oasis',sky:['#050a24','#0c2350','#1d5a86','#4fb0b4'],glow:'#4f86a0',sun:['#ffffff','#cfe6ff'],halo:'#9fd0ff',star:1.6,mote:'fly',mc:'#9ffff0',
+ {n:'Moonlit Oasis',ck:1,sky:['#050a24','#0c2350','#1d5a86','#4fb0b4'],glow:'#4f86a0',sun:['#ffffff','#cfe6ff'],halo:'#9fd0ff',star:1.6,mote:'fly',mc:'#9ffff0',
   back:['#1c3f74','#a8d2f0','#dff4ff','#163564','#5fc0c8','#0f2850','#0a1f42','#3f8aa8','#0a1c3c','#1c3f70','#7fc4dc'],
   gr:['#5b7890','#0f2446'],soil:'#8fa6d8',leaf:'#3f9a8a',leaf2:'#2f7a78',dry:'#7fb0a0',dry2:'#5a8f98',
   env:['#4a6ab8','#a6d4e0','#4a5a78','#b0d0ff'],sl:['#d4e6ff',2.5],rl:['#6fd8ff',1.9],fl:['#8f9cff',.7],hl:['#b8d4ff',.5],card:['#4fb0b4','#14306a']},
- {n:'Golden Morning',sky:['#1f6fc4','#4f9fe0','#94c8ea','#ffe2a0'],glow:'#6a4c10',sun:['#ffffff','#fff0a0'],halo:'#fff2b0',star:0,mote:'pollen',mc:'#fff6c8',
+ {n:'Golden Morning',ck:.72,sky:['#1f6fc4','#4f9fe0','#94c8ea','#ffe2a0'],glow:'#6a4c10',sun:['#ffffff','#fff0a0'],halo:'#fff2b0',star:0,mote:'pollen',mc:'#fff6c8',
   back:['#7f9fd0','#ffffff','#fffbe8','#86b0a4','#fff6d8','#6f9f70','#54805e','#e8f4d0','#4f8a58','#ffffff','#ffe6b0'],
   gr:['#c89a58','#6f9a5c'],soil:'#ffe6c8',leaf:'#6fb04c',leaf2:'#4f9448',dry:'#e8c45c',dry2:'#a8b04c',
   env:['#bcdcff','#fff4dc','#a89070','#ffe0a0'],sl:['#fff2d8',2.7],rl:['#ffe6a8',1.0],fl:['#bcd8ff',.5],hl:['#dcecff',.4],card:['#ffcf5a','#3f8ad0']},
- {n:'Emerald Jungle',sky:['#04201f','#0c4a42','#2f8a64','#d8e88a'],glow:'#5f7a20',sun:['#fbffd0','#e8e070'],halo:'#d8f080',star:.15,mote:'pollen',mc:'#d8ff9a',
+ {n:'Emerald Jungle',ck:.8,sky:['#04201f','#0c4a42','#2f8a64','#d8e88a'],glow:'#5f7a20',sun:['#fbffd0','#e8e070'],halo:'#d8f080',star:.15,mote:'pollen',mc:'#d8ff9a',
   back:['#1f6a5c','#6fb89a','#c8f0b8','#17584c','#a8e09a','#0f4438','#0b372e','#5fb088','#08302a','#1a5c50','#a8d88a'],
   gr:['#7a7440','#0f3f34'],soil:'#c8d0a8',leaf:'#4fb04c',leaf2:'#2f8a48',dry:'#9fc04c',dry2:'#5f9444',
   env:['#4f9a88','#dcf0b0','#5a6040','#e8f090'],sl:['#fbf6cc',2.8],rl:['#c8ff9a',1.5],fl:['#8fe0c8',.6],hl:['#c8f0d8',.45],card:['#9fd45a','#0f5a4a']},
- {n:'Snowy Summit',sky:['#1a1f58','#4a5ab0','#a8a8e6','#ffd8e6'],glow:'#7a5070',sun:['#ffffff','#ffd0dc'],halo:'#ffc8e0',star:.9,mote:'snow',mc:'#ffffff',
+ {n:'Snowy Summit',ck:.76,sky:['#1a1f58','#4a5ab0','#a8a8e6','#ffd8e6'],glow:'#7a5070',sun:['#ffffff','#ffd0dc'],halo:'#ffc8e0',star:.9,mote:'snow',mc:'#ffffff',
   back:['#7f8cd0','#ffffff','#ffe6f0','#6f7cc4','#ffe0f0','#5a66b0','#46529a','#c8c8f0','#dfe6fa','#c4c8f0','#ffe0ec'],
   gr:['#e6ecfa','#a8b4e0'],soil:'#a8b0e0',leaf:'#c8dcf0',leaf2:'#9ab8dc',dry:'#dce6fa',dry2:'#b8c4e8',
   env:['#a8b4f0','#ffe6f0','#b8c0dc','#ffd0e0'],sl:['#fff0ea',2.5],rl:['#ffc0dc',1.4],fl:['#a8b8ff',.7],hl:['#e0e6ff',.45],card:['#c8d4ff','#5060b0']},
- {n:'Ember Canyon',sky:['#160510','#48102a','#a82c2c','#ff9040'],glow:'#c05010',sun:['#fff0a0','#ff5020'],halo:'#ff7030',star:.6,mote:'ember',mc:'#ff9a40',
+ {n:'Ember Canyon',ck:.8,sky:['#160510','#48102a','#a82c2c','#ff9040'],glow:'#c05010',sun:['#fff0a0','#ff5020'],halo:'#ff7030',star:.6,mote:'ember',mc:'#ff9a40',
   back:['#5c1c34','#c85a50','#ffb070','#481430','#ff7a50','#340c24','#28081c','#d04a40','#220616','#5a1a30','#ff8a50'],
   gr:['#9c4430','#300c24'],soil:'#ffb0a0',leaf:'#a86a3c',leaf2:'#7a4a34',dry:'#e88a40',dry2:'#a85a34',
   env:['#7a4a6a','#ffb890','#7a4038','#ff9a50'],sl:['#ffd8b4',2.9],rl:['#ff6a40',2.1],fl:['#b080d0',.55],hl:['#ffc8b0',.35],card:['#ff7a40','#6a1430']}];
@@ -559,7 +572,8 @@ function setWorld(w){
   for(const [k,h] of [[LEAF,w.leaf],[LEAF2,w.leaf2],[DRY,w.dry],['#b98d4a',w.dry2]])toon(k).color.set(h).offsetHSL(0,.1,-.03);
   for(const [l,[c,i]] of [[sunL,w.sl],[rimL,w.rl],[fillL,w.fl],[hemiL,w.hl]]){l.color.set(c);l.intensity=i;}
   mote=w.mote;for(const f of flies){f.material.color.set(w.mc).multiplyScalar(mote==='snow'?1.1:1.7);f.scale.setScalar(.18*(mote==='fly'?1:f.userData.s));}
-  buildEnv(w);
+  buildEnv(w);if(!cubeEnv)buildCubeEnv(WORLDS[1]);
+  cubeK=w.ck;scene.traverse(o=>{const m=o.material;if(m&&m.userData&&m.userData.cube)tintCube(m);});
 }
 
 // ---------- the stage the pillars stand on: a slab of red savanna earth ----------
